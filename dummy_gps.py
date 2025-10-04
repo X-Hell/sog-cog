@@ -1,11 +1,11 @@
 import time
-import struct
 import threading
 import logging
 from flask import Flask, render_template
 from flask_socketio import SocketIO
-from pymodbus.client.sync import ModbusTcpClient
-
+from pymodbus.client import ModbusTcpClient
+from sogcog.modbus_utils import float_to_regs
+from sogcog.config import get_config
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -13,14 +13,16 @@ logger = logging.getLogger(__name__)
 
 # Flask app setup
 app = Flask(__name__, static_url_path='/static', static_folder='static')
-socketio = SocketIO(app)
+# Use threading mode for portability; allow cross-origin by default for local dev
+socketio = SocketIO(app, async_mode='threading', cors_allowed_origins='*')
 
 # Modbus TCP client setup
-modbus_client = ModbusTcpClient('127.0.0.1', port=502)
+_cfg = get_config()
+modbus_client = ModbusTcpClient(_cfg['MODBUS_HOST'], port=_cfg['MODBUS_PORT'])
 if modbus_client.connect():
-    logger.info("✅ Connected to Modbus TCP server at 127.0.0.1:502")
+    logger.info("Connected to Modbus TCP server at %s:%s", _cfg['MODBUS_HOST'], _cfg['MODBUS_PORT'])
 else:
-    logger.error("❌ Failed to connect to Modbus TCP server.")
+    logger.error("Failed to connect to Modbus TCP server at %s:%s", _cfg['MODBUS_HOST'], _cfg['MODBUS_PORT'])
 
 # Data store
 data_store = {'time': '--', 'date': '--', 'cog': 0.0, 'sog_knots': 0.0}
@@ -30,17 +32,11 @@ prev_data = {}
 def index():
     return render_template('index.html')
 
-def float_to_regs(value):
-    """Convert float to two 16-bit Modbus registers (IEEE 754)"""
-    packed = struct.pack('>f', value)  # Big-endian float
-    high, low = struct.unpack('>HH', packed)
-    return [high, low]
-
 def simulate_gps_data():
     global prev_data
     while True:
         try:
-            # Simulated values
+            # Simulated values (retain decimals for UI testing)
             cog = 123.128
             sog_knots = 333.189
 
@@ -70,25 +66,24 @@ def simulate_gps_data():
                     modbus_client.write_register(107, day)
                     modbus_client.write_register(108, month)
                     modbus_client.write_register(109, year)
-
-                    logger.info(f"📡 Modbus Write: COG={cog}, SOG={sog_knots}, Time={data_store['time']}, Date={data_store['date']}")
+                    logger.info("Modbus write OK: COG=%s, SOG=%s, Time=%s, Date=%s", cog, sog_knots, data_store['time'], data_store['date'])
                 else:
-                    logger.warning("⚠️ Modbus socket not open. Skipping write.")
+                    logger.warning("Modbus socket not open. Skipping write.")
 
             time.sleep(2)
         except Exception as e:
-            logger.error(f"❌ Error during simulation: {e}")
+            logger.error("Error during simulation: %s", e)
 
 @socketio.on('connect')
 def on_connect():
-    logger.info("🌐 Web client connected.")
+    logger.info("Web client connected")
 
 if __name__ == '__main__':
     try:
         threading.Thread(target=simulate_gps_data, daemon=True).start()
-        socketio.run(app, host='0.0.0.0', port=5000)
+        socketio.run(app, host='0.0.0.0', port=5000, allow_unsafe_werkzeug=True)
     except KeyboardInterrupt:
-        logger.info("🛑 Shutting down...")
+        logger.info("Shutting down...")
     finally:
         modbus_client.close()
-#This program is working fine with SCADA and modbus.
+# End of file

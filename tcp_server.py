@@ -1,6 +1,7 @@
-from pymodbus.server.sync import StartTcpServer
+from pymodbus.server import StartTcpServer
 from pymodbus.datastore import ModbusSlaveContext, ModbusServerContext
 from pymodbus.datastore import ModbusSequentialDataBlock
+from sogcog.config import get_config
 
 # Create Modbus data store
 store = ModbusSlaveContext(
@@ -8,6 +9,7 @@ store = ModbusSlaveContext(
 )
 context = ModbusServerContext(slaves=store, single=True)
 
-# Start the server
-StartTcpServer(context, address=("0.0.0.0", 502))
+# Start the server with configurable bind address/port
+_cfg = get_config()
+StartTcpServer(context=context, address=(_cfg["SERVER_HOST"], _cfg["SERVER_PORT"]))
 #This program is running fine and starting the TCP server
