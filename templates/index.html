@@ -1,62 +1,226 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>COG / SOG Integrated Display</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='index_html.css') }}" />
-  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" crossorigin="anonymous"></script>
-  <style>
-    /* Minimal layout fixes to ensure clean, readable UI */
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .card { background: #ececec; padding: 10px; border-radius: 6px; text-align: center; }
-    .label { font-size: 18pt; }
-    .value { font-size: 42pt; font-weight: bold; }
-    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .title { font-size: 24pt; font-weight: bold; text-align: center; flex: 1; }
-    img.logo { height: 80px; object-fit: contain; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COG/SOG DISPLAY SYSTEM</title>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            color: #ffffff; /* White text for better contrast */
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-color: #000; /* Fallback color for when image is loading */
+            position: relative;
+        }
+
+        .background-container {
+            position: fixed; /* Fixes the image to the viewport */
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1; /* Place it behind all other content */
+        }
+
+        .background-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; /* Behaves like background-size: cover */
+        }
+
+        body::before {
+            content: '';
+            position: fixed; /* Use fixed to cover the entire viewport */
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5); /* Dark overlay */
+            z-index: 1; /* Make sure overlay is on top of image but below content */
+        }
+
+        /* Position all content above the overlay */
+        .header, .main-container, .footer, .main-menu-btn {
+            position: relative;
+            z-index: 2;
+        }
+        
+        .header, .main-container, .footer {
+            padding: 20px;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header-title {
+            text-align: left;
+        }
+        
+        .welcome-text {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #4fc3f7;
+            letter-spacing: 1px;
+        }
+        
+        .system-name {
+            font-size: 1.8rem;
+            font-weight: 500;
+            color: #bbdefb;
+        }
+
+        .datetime-container {
+            text-align: right;
+            font-size: 1.5rem;
+            font-weight: 500;
+        }
+
+        .datetime-container .time {
+            color: #ffffff;
+        }
+        
+        .datetime-container .date {
+            color: #bbdefb;
+            font-size: 1.2rem;
+        }
+        
+        .main-container {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .equipment-tag {
+            background-color: rgba(30, 73, 118, 0.8);
+            padding: 15px 30px;
+            border-radius: 5px;
+            font-size: 1.5rem;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .footer {
+            margin-top: auto;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.3);
+            padding-top: 20px;
+        }
+        
+        .company-info {
+            font-size: 1rem;
+            margin-bottom: 10px;
+            color: #bbdefb;
+        }
+        
+        .website-link {
+            color: #4fc3f7;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        
+        .website-link:hover {
+            text-decoration: underline;
+        }
+
+        .main-menu-btn {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            background: #0d6efd;
+            color: white;
+            padding: 12px 18px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: background-color 0.2s;
+        }
+
+        .main-menu-btn:hover {
+            background: #0b5ed7;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                align-items: center;
+                text-align: center;
+                gap: 15px;
+            }
+            .datetime-container {
+                text-align: center;
+            }
+            .welcome-text {
+                font-size: 1.8rem;
+            }
+            .system-name {
+                font-size: 1.4rem;
+            }
+        }
+    </style>
 </head>
 <body>
-  <div class="header">
-    <img class="logo" src="{{ url_for('static', filename='aspire_logo.jpg') }}" alt="left logo" />
-    <div class="title">COG / SOG INTEGRATED DISPLAY SYSTEM</div>
-    <img class="logo" src="{{ url_for('static', filename='tamal_logo.jpg') }}" alt="right logo" />
-  </div>
+    <div class="background-container">
+        <picture>
+            <source srcset="{{ url_for('static', filename='ocean_background.webp') }}" type="image/webp">
+            <source srcset="{{ url_for('static', filename='ocean_background.jpeg') }}" type="image/jpeg">
+            <img src="{{ url_for('static', filename='ocean_background.jpeg') }}" alt="Ocean background">
+        </picture>
+    </div>
 
-  <div class="grid" style="margin-bottom: 12px;">
-    <div class="card"><div class="label">DATE</div><div id="date" class="value">--</div></div>
-    <div class="card"><div class="label">TIME</div><div id="time" class="value">--</div></div>
-  </div>
+    <div class="header">
+        <div class="header-title">
+            <div class="welcome-text">WELCOME TO INS TAMAL</div>
+            <div class="system-name">System: COG/SOG DISPLAY SYSTEM</div>
+        </div>
+        <div class="datetime-container">
+            <div id="time" class="time">--:--:--</div>
+            <div id="date" class="date">--/--/----</div>
+        </div>
+    </div>
+    
+    <div class="main-container">
+        <div class="equipment-tag">Equipment Tag: COGSOGIS-TAMAL-0410</div>
+    </div>
+    
+    <div class="footer">
+        <div class="company-info">Designed & Automated By: M/S ASPIRE AUTOSYS</div>
+        <a href="https://www.aspireautosys.in" target="_blank" class="website-link">Visit Us: www.aspireautosys.in</a>
+    </div>
 
-  <div class="grid">
-    <div class="card"><div class="label">COG</div><div class="value"><span id="cog">--</span><span>°</span></div></div>
-    <div class="card"><div class="label">SOG (knots)</div><div class="value"><span id="sog_knots">--</span></div></div>
-  </div>
+    <a href="/display" class="main-menu-btn">Main Menu</a>
 
-  <script>
-    (function () {
-      const $ = (id) => document.getElementById(id);
-      const formatValue = (raw, display) => {
-        // Always display integers (no decimals), preferring provided display fields
-        if (Number.isFinite(display)) return String(Math.round(display));
-        if (Number.isFinite(raw)) return String(Math.round(raw));
-        return '--';
-      };
-      const socket = io();
-      socket.on('gps_data', (data) => {
-        if (typeof data.date === 'string') $('date').textContent = data.date;
-        if (typeof data.time === 'string') $('time').textContent = data.time;
-        $('cog').textContent = formatValue(data.cog, data.cog_display);
-        $('sog_knots').textContent = formatValue(data.sog_knots, data.sog_knots_display);
-      });
-    })();
-  </script>
-</body>
-</html>
-		</td>
-	</tr>
-</table></div>
-<div style="clear:both"></div></div></div>  </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const socket = io();
+
+            socket.on('gps_data', (data) => {
+                if (data.time) {
+                    document.getElementById('time').textContent = data.time;
+                }
+                if (data.date) {
+                    document.getElementById('date').textContent = data.date;
+                }
+            });
+
+            socket.on('connect', () => console.log('Connected to server.'));
+            socket.on('disconnect', () => console.log('Disconnected from server.'));
+        });
+    </script>
 </body>
 </html>

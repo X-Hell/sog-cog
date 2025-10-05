@@ -44,6 +44,11 @@ prev_data = {}
 def index():
     return render_template('index.html')
 
+# New route to serve display.html
+@app.route('/display')
+def display():
+    return render_template('display.html')
+
 def read_serial():
     global prev_data
     year_val = 0

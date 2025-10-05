@@ -37,8 +37,8 @@ def simulate_gps_data():
     while True:
         try:
             # Simulated values (retain decimals for UI testing)
-            cog = 123.128
-            sog_knots = 333.189
+            cog = 555.299
+            sog_knots = 777.499
 
             now = time.localtime()
             hour, minute, second = now.tm_hour, now.tm_min, now.tm_sec
